@@ -1,57 +1,39 @@
-"""
-Logger utility untuk aplikasi
-"""
+"""Small, safe console + file logger for Exshoutify."""
 import logging
 import sys
 from pathlib import Path
-from colorama import Fore, Style, init
 
-# Initialize colorama
-init(autoreset=True)
+from utils.config import LOGS_DIR
 
-# Create logs directory
-LOG_DIR = Path.home() / ".exshoutify" / "logs"
-LOG_DIR.mkdir(parents=True, exist_ok=True)
 
-# Configure logger
-logger = logging.getLogger(__name__)
-logger.setLevel(logging.DEBUG)
-
-# File handler
-file_handler = logging.FileHandler(LOG_DIR / "exshoutify.log")
-file_handler.setLevel(logging.DEBUG)
-
-# Console handler dengan color
-console_handler = logging.StreamHandler(sys.stdout)
-console_handler.setLevel(logging.INFO)
-
-# Formatter
-formatter = logging.Formatter(
-    '%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    datefmt='%Y-%m-%d %H:%M:%S'
-)
-file_handler.setFormatter(formatter)
-
-# Custom formatter untuk console dengan warna
-class ColoredFormatter(logging.Formatter):
+class _ColorFormatter(logging.Formatter):
     COLORS = {
-        'DEBUG': Fore.CYAN,
-        'INFO': Fore.GREEN,
-        'WARNING': Fore.YELLOW,
-        'ERROR': Fore.RED,
-        'CRITICAL': Fore.RED + Style.BRIGHT,
+        "DEBUG": "\033[36m", "INFO": "\033[32m", "WARNING": "\033[33m",
+        "ERROR": "\033[31m", "CRITICAL": "\033[1;31m",
     }
-    
+
     def format(self, record):
-        log_color = self.COLORS.get(record.levelname, Fore.WHITE)
-        record.levelname = f"{log_color}{record.levelname}{Style.RESET_ALL}"
-        return super().format(record)
+        # Use a copy so color codes never leak into the file handler's record.
+        clone = logging.makeLogRecord(record.__dict__.copy())
+        color = self.COLORS.get(clone.levelname, "")
+        clone.levelname = f"{color}{clone.levelname}\033[0m" if color and sys.stderr.isatty() else clone.levelname
+        return super().format(clone)
 
-colored_formatter = ColoredFormatter(
-    '[%(levelname)s] %(message)s'
-)
-console_handler.setFormatter(colored_formatter)
 
-# Add handlers
-logger.addHandler(file_handler)
-logger.addHandler(console_handler)
+logger = logging.getLogger("exshoutify")
+logger.setLevel(logging.DEBUG)
+logger.propagate = False
+
+if not logger.handlers:
+    Path(LOGS_DIR).mkdir(parents=True, exist_ok=True)
+    file_handler = logging.FileHandler(Path(LOGS_DIR) / "exshoutify.log", encoding="utf-8")
+    file_handler.setLevel(logging.DEBUG)
+    file_handler.setFormatter(logging.Formatter(
+        "%(asctime)s - %(name)s - %(levelname)s - %(message)s", "%Y-%m-%d %H:%M:%S"
+    ))
+
+    console_handler = logging.StreamHandler(sys.stderr)
+    console_handler.setLevel(logging.INFO)
+    console_handler.setFormatter(_ColorFormatter("[%(levelname)s] %(message)s"))
+    logger.addHandler(file_handler)
+    logger.addHandler(console_handler)
