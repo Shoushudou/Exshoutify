@@ -14,9 +14,9 @@ class AudioConverter:
         """Check apakah FFmpeg terinstall"""
         try:
             import subprocess
-            result = subprocess.run(['ffmpeg', '-version'], capture_output=True)
+            result = subprocess.run(['ffmpeg', '-version'], capture_output=True, timeout=10, check=False)
             return result.returncode == 0
-        except FileNotFoundError:
+        except (OSError, subprocess.SubprocessError):
             return False
     
     @staticmethod
@@ -49,7 +49,7 @@ class AudioConverter:
                 str(output_file)
             ]
             
-            result = subprocess.run(cmd, capture_output=True)
+            result = subprocess.run(cmd, capture_output=True, timeout=300, check=False)
             
             if result.returncode == 0:
                 logger.debug(f"Converted to MP3: {output_file.name}")
@@ -89,7 +89,7 @@ class AudioConverter:
                 str(output_file)
             ]
             
-            result = subprocess.run(cmd, capture_output=True)
+            result = subprocess.run(cmd, capture_output=True, timeout=300, check=False)
             
             if result.returncode == 0:
                 logger.debug(f"Converted to FLAC: {output_file.name}")
